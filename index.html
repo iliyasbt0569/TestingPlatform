@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 
     <title>Testing platform</title>
@@ -70,7 +74,7 @@
                 <div class="score-details" id="scoreDetails"></div>
                 
                 <div class="review-section">
-                    <div class="review-title">📋 Detailed overview of answers</div>
+                    <div class="review-title">Detailed overview of answers</div>
                     <div class="review-questions" id="reviewQuestions"></div>
                 </div>
 
@@ -78,6 +82,25 @@
             </div>
         </div>
     </div>
+    <footer class="statusbar" aria-label="Keyboard shortcuts">
+        <div class="hints hints-setup">
+            <span class="mode">setup</span>
+            <span><kbd>Enter</kbd>start</span>
+            <span><kbd>j</kbd><kbd>k</kbd>pick test</span>
+            <span><kbd>s</kbd>shuffle</span>
+            <span><kbd>Tab</kbd>next field</span>
+        </div>
+        <div class="hints hints-question">
+            <span class="mode">quiz</span>
+            <span><kbd>1</kbd>–<kbd>9</kbd> or <kbd>a</kbd>–<kbd>f</kbd>answer</span>
+            <span><kbd>Enter</kbd><kbd>Space</kbd><kbd>n</kbd>next</span>
+        </div>
+        <div class="hints hints-results">
+            <span class="mode">result</span>
+            <span><kbd>j</kbd><kbd>k</kbd>scroll</span>
+            <span><kbd>r</kbd>retry</span>
+        </div>
+    </footer>
     <script type="module" src="./testings/ProgrammingInPython.js"></script>
     <script>
         let availableTests = {};
@@ -356,6 +379,117 @@
                 }
             });
         });
+    </script>
+    <script>
+        /* Keyboard bindings. Edit KEYS to rebind (values are KeyboardEvent.code,
+           so they work on any keyboard layout, including Russian). */
+        (() => {
+            const KEYS = {
+                start:      ['Enter', 'NumpadEnter'],
+                prevTest:   ['KeyK', 'ArrowUp'],
+                nextTest:   ['KeyJ', 'ArrowDown'],
+                shuffle:    ['KeyS'],
+                next:       ['Enter', 'NumpadEnter', 'Space', 'KeyN', 'ArrowRight', 'KeyL'],
+                retry:      ['KeyR'],
+                scrollUp:   ['KeyK', 'ArrowUp'],
+                scrollDown: ['KeyJ', 'ArrowDown'],
+                // answer keys: first variant → 1 / a, second → 2 / b, ...
+                answerDigits:  ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'],
+                answerNumpad:  ['Numpad1','Numpad2','Numpad3','Numpad4','Numpad5','Numpad6','Numpad7','Numpad8','Numpad9'],
+                answerLetters: ['KeyA','KeyB','KeyC','KeyD','KeyE','KeyF']
+            };
+
+            const isActive = id => document.getElementById(id).classList.contains('active');
+            const is = (name, code) => KEYS[name].includes(code);
+
+            function answerIndex(code) {
+                for (const list of [KEYS.answerDigits, KEYS.answerNumpad, KEYS.answerLetters]) {
+                    const i = list.indexOf(code);
+                    if (i !== -1) return i;
+                }
+                return -1;
+            }
+
+            document.addEventListener('keydown', e => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+                const tag = e.target.tagName;
+                const typing = tag === 'INPUT' && e.target.type !== 'checkbox';
+                const onSelect = tag === 'SELECT';
+                const onButton = tag === 'BUTTON';
+                const code = e.code;
+
+                // setup screen
+                if (isActive('setupScreen')) {
+                    const form = document.getElementById('setupForm');
+                    if (form.style.display === 'none') return;
+                    if (onButton || onSelect) return;
+
+                    if (is('start', code)) {
+                        if (e.repeat) return;
+                        e.preventDefault();
+                        startTest();
+                        return;
+                    }
+                    if (typing) return;
+
+                    const select = document.getElementById('testSelect');
+                    const step = is('nextTest', code) ? 1 : is('prevTest', code) ? -1 : 0;
+                    if (step) {
+                        e.preventDefault();
+                        const i = Math.min(Math.max(select.selectedIndex + step, 1), select.options.length - 1);
+                        if (select.options.length > 1 && i !== select.selectedIndex) {
+                            select.selectedIndex = i;
+                            select.dispatchEvent(new Event('change'));
+                        }
+                        return;
+                    }
+                    if (is('shuffle', code) && !e.repeat) {
+                        e.preventDefault();
+                        const box = document.getElementById('shuffleQuestions');
+                        box.checked = !box.checked;
+                    }
+                    return;
+                }
+
+                // question screen
+                if (isActive('questionScreen')) {
+                    if (e.repeat || typing || onSelect) return;
+
+                    const idx = answerIndex(code);
+                    if (idx !== -1) {
+                        const variants = document.querySelectorAll('.variant');
+                        if (variants[idx]) {
+                            e.preventDefault();
+                            variants[idx].click();
+                        }
+                        return;
+                    }
+                    if (is('next', code)) {
+                        if (onButton) return; // the focused button handles Enter / Space itself
+                        e.preventDefault();
+                        document.getElementById('nextBtn').click();
+                    }
+                    return;
+                }
+
+                // results screen
+                if (isActive('resultsScreen')) {
+                    if (onButton) return;
+                    const list = document.getElementById('reviewQuestions');
+                    if (is('scrollDown', code)) {
+                        e.preventDefault();
+                        list.scrollBy({ top: 90 });
+                    } else if (is('scrollUp', code)) {
+                        e.preventDefault();
+                        list.scrollBy({ top: -90 });
+                    } else if (is('retry', code) && !e.repeat) {
+                        e.preventDefault();
+                        resetTest();
+                    }
+                }
+            });
+        })();
     </script>
 </body>
 
